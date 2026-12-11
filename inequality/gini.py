@@ -14,6 +14,24 @@ from .utils import _resolve_array
 __all__ = ["Gini", "Gini_Spatial"]
 
 
+def _integer_gap(high, low):
+    # The ordered difference fits in uint64 even across the signed int64 range.
+    # Subtract before converting to float to preserve small gaps above 2**53.
+    return numpy.subtract(high, low, dtype=numpy.uint64, casting="unsafe")
+
+
+def _integer_sum(x):
+    # Let NumPy reduce common inputs quickly when even a worst-case subtotal
+    # fits in int64. Otherwise accumulate in Python integer arithmetic.
+    if x.size == 0:
+        return 0
+    lower, upper = int(x.min()), int(x.max())
+    limit = numpy.iinfo(numpy.int64)
+    if lower * x.size >= limit.min and upper * x.size <= limit.max:
+        return int(x.sum(dtype=numpy.int64))
+    return sum(map(int, x.flat))
+
+
 def _gini(x):
     """
     Memory efficient calculation of Gini coefficient
@@ -37,6 +55,15 @@ def _gini(x):
 
     """
 
+    values = numpy.asarray(x)
+    if values.dtype.kind in "iu":
+        ordered = numpy.sort(values.ravel())
+        n = len(ordered)
+        gaps = _integer_gap(ordered[1:], ordered[:-1])
+        # The gap after the first i observations separates i * (n - i) pairs.
+        i = numpy.arange(1, n, dtype=float)
+        pair_sum = numpy.dot(gaps, i * (n - i))
+        return pair_sum / (n * _integer_sum(ordered))
     n = len(x)
     try:
         x_sum = x.sum()
@@ -186,7 +213,10 @@ class Gini_Spatial:  # noqa N801
         g = _gini(x)
         self.g = g
         n = len(x)
-        den = x.mean() * 2 * n**2
+        if x.dtype.kind in "iu":
+            den = float(2 * n * _integer_sum(x))
+        else:
+            den = x.mean() * 2 * n**2
         d = g * den  # sum of absolute devations SAD
         # sum of absolute deviations for neighbor pairs
         wg = self._calc(x, focal, neighbor)
@@ -241,7 +271,11 @@ class Gini_Spatial:  # noqa N801
             self.polarization_p_sim = (larger + 1) / (permutations + 1)
 
     def _calc(self, x, focal, neighbor):
-        return numpy.abs(x[focal] - x[neighbor]).sum()
+        left, right = x[focal], x[neighbor]
+        if x.dtype.kind in "iu":
+            gaps = _integer_gap(numpy.maximum(left, right), numpy.minimum(left, right))
+            return gaps.sum(dtype=float)
+        return numpy.abs(left - right).sum()
 
 
 def _neighbor_pairs(w):
