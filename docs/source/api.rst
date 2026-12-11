@@ -22,6 +22,7 @@ Gini Inequality Measures
    :toctree: generated/
 
     gini.Gini
+    gini.GiniBounds
     gini.Gini_Spatial
 
 Palma Ratio

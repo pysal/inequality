@@ -4,14 +4,18 @@ Gini based Inequality Metrics
 
 __author__ = "Sergio J. Rey <srey@asu.edu> "
 
+import math
 import warnings
+from itertools import combinations, pairwise
+from numbers import Integral, Real
 
 import numpy
+import pandas
 from scipy.stats import norm
 
 from .utils import _resolve_array
 
-__all__ = ["Gini", "Gini_Spatial"]
+__all__ = ["Gini", "GiniBounds", "Gini_Spatial"]
 
 
 def _gini(x):
@@ -74,6 +78,127 @@ class Gini:
     def __init__(self, x, column=None):
         x = _resolve_array(x, column)
         self.g = _gini(x)
+
+
+def _is_count(value):
+    if isinstance(value, (bool, numpy.bool_)):
+        return False
+    if isinstance(value, Integral):
+        return value >= 0
+    return (
+        isinstance(value, Real)
+        and math.isfinite(value)
+        and value >= 0
+        and value == int(value)
+    )
+
+
+class GiniBounds:
+    """Sharp bounds for the Gini coefficient of rates with suppressed counts.
+
+    Parameters
+    ----------
+    x : list, numpy.array, pandas.Series, or pandas.DataFrame
+        One nonnegative integer count per region. Use a missing value in each
+        suppressed position.
+    column : str, optional
+        Column holding the counts when x is a DataFrame.
+    population : array-like or str
+        Positive denominator for each region, in row order. A string selects
+        a column when x is a DataFrame.
+    total : int
+        Positive published total for the same regions and reporting period.
+    suppressed : array-like of bool or str
+        True for suppressed cells. A string selects a boolean column when x is
+        a DataFrame. Other missing counts are invalid.
+
+    Attributes
+    ----------
+    lower, upper : float
+        Minimum and maximum Gini across possible cases.
+    n_allocations : int
+        Number of possible cases.
+
+    Notes
+    -----
+    Counts must add up to the published total and every suppressed count must
+    be positive. At least one cell must have a published count. Each region
+    has equal weight in the Gini of its per-capita rates. Each possible case
+    gives a Gini value. The calculation stops before enumeration if there are
+    more than 5 million cases.
+
+    Examples
+    --------
+    >>> result = GiniBounds(
+    ...     [10, 8, 12, 9, None, None],
+    ...     population=[100000, 100000, 100000, 100000, 25000, 50000],
+    ...     total=44,
+    ...     suppressed=[False, False, False, False, True, True],
+    ... )
+    >>> result.n_allocations
+    4
+    >>> round(result.lower, 3), round(result.upper, 3)
+    (0.116, 0.243)
+    """
+
+    def __init__(self, x, column=None, *, population, total, suppressed):
+        counts = _resolve_array(x, column)
+        if isinstance(population, str):
+            population = _resolve_array(x, population)
+        if isinstance(suppressed, str):
+            suppressed = _resolve_array(x, suppressed)
+        population = numpy.asarray(population, dtype=float)
+        suppressed = numpy.asarray(suppressed)
+
+        if counts.ndim != 1 or counts.size == 0:
+            raise ValueError("Counts must be a nonempty one-dimensional vector.")
+        if population.shape != counts.shape or suppressed.shape != counts.shape:
+            raise ValueError("Counts, population, and suppression must align by row.")
+        if suppressed.dtype.kind != "b":
+            raise ValueError("The suppression mask must contain only booleans.")
+        if numpy.all(suppressed):
+            raise ValueError("At least one cell must have a published count.")
+        if not numpy.all(numpy.isfinite(population) & (population > 0)):
+            raise ValueError("Population must contain only finite positive values.")
+        if not _is_count(total) or total == 0:
+            raise ValueError("The published total must be a positive integer.")
+        if not numpy.all(pandas.isna(counts[suppressed])):
+            raise ValueError("Suppressed positions must contain missing counts.")
+        observed = counts[~suppressed]
+        if not all(_is_count(value) for value in observed):
+            raise ValueError("Published counts must be nonnegative integers.")
+
+        remaining = int(total) - sum(int(value) for value in observed)
+        n_suppressed = numpy.count_nonzero(suppressed)
+        rates = numpy.empty(counts.size)
+        rates[~suppressed] = observed.astype(float) / population[~suppressed]
+        if n_suppressed <= 1:
+            if n_suppressed == 0 and remaining != 0:
+                raise ValueError("Published counts do not sum to the published total.")
+            if n_suppressed == 1:
+                if remaining < 1:
+                    raise ValueError("The suppressed count must be positive.")
+                rates[suppressed] = remaining / population[suppressed]
+            self.n_allocations = 1
+            self.lower = self.upper = float(_gini(rates))
+            return
+
+        if remaining < n_suppressed:
+            raise ValueError(
+                "The remaining total cannot give every cell a positive count."
+            )
+        self.n_allocations = math.comb(remaining - 1, n_suppressed - 1)
+        if self.n_allocations > 5_000_000:
+            raise ValueError("More than 5 million cases are possible.")
+
+        self.lower, self.upper = float("inf"), float("-inf")
+        suppressed_population = population[suppressed]
+        for cuts in combinations(range(1, remaining), n_suppressed - 1):
+            case = [right - left for left, right in pairwise((0, *cuts, remaining))]
+            rates[suppressed] = case / suppressed_population
+            value = float(_gini(rates))
+            self.lower = min(self.lower, value)
+            self.upper = max(self.upper, value)
 
 
 class Gini_Spatial:  # noqa N801
