@@ -30,6 +30,43 @@ class TestGini:
         numpy.testing.assert_almost_equal(g.p_sim, 0.040)
         numpy.testing.assert_almost_equal(g.e_wcg, 4170356.7474747472)
 
+    @pytest.mark.parametrize(
+        ("dtype", "values"),
+        [
+            (numpy.uint8, [1, 3, 10]),
+            (numpy.int8, [-100, 50, 120]),
+            (numpy.uint64, [2**63 + 1, 2**63 + 3, 2**63 + 10]),
+            (numpy.int64, [-(2**63), 2**63 - 2, 2**63 - 1]),
+            (numpy.int64, [-(2**63), 2, 2**63 - 1]),
+        ],
+    )
+    def test_integer_pair_differences(self, dtype, values):
+        # Python integers give a reference independent of NumPy's fixed width.
+        a, b, c = values
+        within = 2 * (abs(a - b) + abs(b - c))
+        between = 2 * abs(a - c)
+        total = within + between
+        expected_g = total / (2 * len(values) * sum(values))
+        x = numpy.array(values, dtype=dtype)
+        result = Gini_Spatial(x, libpysal.weights.lat2W(1, 3), permutations=0)
+        numpy.testing.assert_allclose(result.wg, float(within))
+        numpy.testing.assert_allclose(result.wcg, float(between))
+        numpy.testing.assert_allclose(result.dtotal, float(total))
+        numpy.testing.assert_allclose(result.g, expected_g, atol=0)
+        numpy.testing.assert_allclose(Gini(x).g, expected_g, atol=0)
+
+    def test_integer_permutations_match_float(self):
+        x = numpy.array([1, 4, 10, 20], dtype=numpy.uint8)
+        w = libpysal.weights.lat2W(1, 4)
+        numpy.random.seed(12345)
+        actual = Gini_Spatial(x, w, permutations=19)
+        numpy.random.seed(12345)
+        reference = Gini_Spatial(x.astype(float), w, permutations=19)
+        numpy.testing.assert_allclose(actual.wcgp, reference.wcgp)
+        numpy.testing.assert_allclose(
+            actual.polarization_sim, reference.polarization_sim
+        )
+
     def test_spatial_graph_matches_w(self):
         graph = Graph.from_W(self.w)
 
