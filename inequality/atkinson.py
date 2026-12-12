@@ -51,20 +51,24 @@ def atkinson(y, epsilon, column=None):
     0.13161
 
     """
-    y = _resolve_array(y, column)
+    index, _ = _atkinson(_resolve_array(y, column), epsilon)
+    return index
+
+
+def _atkinson(y, epsilon):
+    """Compute the index and equivalent income from the same power mean."""
     if np.any(y <= 0):
         raise ValueError("All values in 'y' must be positive.")
     if epsilon < 0:
         raise ValueError("'epsilon' must be non-negative.")
 
-    mean_y = y.mean()
+    # For epsilon > 1, negative powers need floating-point inputs.
+    y = y.astype(np.result_type(y.dtype, np.float64), copy=False)
     if epsilon == 1:
-        geom_mean = np.exp(np.mean(np.log(y)))
-        return 1 - geom_mean / mean_y
+        ede = np.exp(np.mean(np.log(y)))
     else:
-        ye = y ** (1 - epsilon)
-        ye_bar = ye.mean() ** (1 / (1 - epsilon))
-        return 1 - ye_bar / mean_y
+        ede = (y ** (1 - epsilon)).mean() ** (1 / (1 - epsilon))
+    return 1 - ede / y.mean(), ede
 
 
 class Atkinson:
@@ -121,13 +125,6 @@ class Atkinson:
     """
 
     def __init__(self, y, epsilon, column=None):
-        y = _resolve_array(y, column)
-        if np.any(y <= 0):
-            raise ValueError("All values in 'y' must be positive.")
-        if epsilon < 0:
-            raise ValueError("'epsilon' must be non-negative.")
-
-        self.y = y
+        self.y = _resolve_array(y, column)
         self.epsilon = epsilon
-        self.A = atkinson(self.y, self.epsilon)
-        self.EDE = self.y.mean() * (1 - self.A)
+        self.A, self.EDE = _atkinson(self.y, self.epsilon)
