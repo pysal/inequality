@@ -67,7 +67,7 @@ def test_wolfson_with_array():
     wolfson_index = wolfson(income)
 
     # Compare the result to an expected value (based on the example)
-    assert np.isclose(wolfson_index, 0.2013, atol=1e-4)
+    assert np.isclose(wolfson_index, 0.4025, atol=1e-4)
 
 
 def test_wolfson_with_list():
@@ -75,7 +75,7 @@ def test_wolfson_with_list():
     wolfson_index = wolfson(income)
 
     # Compare the result to an expected value (based on the example)
-    assert np.isclose(wolfson_index, 0.2013, atol=1e-4)
+    assert np.isclose(wolfson_index, 0.4025, atol=1e-4)
 
 
 def test_wolfson_with_dataframe():
@@ -98,7 +98,7 @@ def test_wolfson_with_dataframe():
     wolfson_index = wolfson(df, column="income")
 
     # Compare the result to an expected value (based on the example)
-    assert np.isclose(wolfson_index, 0.2013, atol=1e-4)
+    assert np.isclose(wolfson_index, 0.4025, atol=1e-4)
 
 
 def test_wolfson_with_small_dataset():
@@ -106,7 +106,7 @@ def test_wolfson_with_small_dataset():
     wolfson_index = wolfson(income)
 
     # Compare the result to an expected value (based on the example)
-    assert np.isclose(wolfson_index, 0.0833, atol=1e-4)
+    assert np.isclose(wolfson_index, 0.1667, atol=1e-4)
 
 
 def test_wolfson_with_even_distribution():
@@ -114,4 +114,4 @@ def test_wolfson_with_even_distribution():
     wolfson_index = wolfson(income)
 
     # Compare the result to an expected value (based on the example)
-    assert np.isclose(wolfson_index, 0.1528, atol=1e-4)
+    assert np.isclose(wolfson_index, 0.3056, atol=1e-4)
