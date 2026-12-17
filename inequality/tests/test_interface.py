@@ -49,7 +49,7 @@ def test_lorenz_curve_with_dataframe():
             ]
         }
     )
-    population, cumulative_income = lorenz_curve(df, column="income")
+    population, cumulative_income = lorenz_curve(df["income"])
 
     # Check that both returned arrays have the correct length (n+1)
     assert len(population) == len(df["income"]) + 1
@@ -95,7 +95,7 @@ def test_wolfson_with_dataframe():
             ]
         }
     )
-    wolfson_index = wolfson(df, column="income")
+    wolfson_index = wolfson(df["income"])
 
     # Compare the result to an expected value (based on the example)
     assert np.isclose(wolfson_index, 0.2013, atol=1e-4)

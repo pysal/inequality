@@ -9,7 +9,7 @@ import warnings
 import numpy
 from scipy.stats import norm
 
-from .utils import _resolve_array
+from .utils import _resolve_column
 
 __all__ = ["Gini", "Gini_Spatial"]
 
@@ -56,12 +56,13 @@ class Gini:
     Parameters
     ----------
 
-    x : list, numpy.array, pandas.Series, or pandas.DataFrame
+    x : array-like
         An array in the shape :math:`(n,1)` containing the attribute values.
-        For a :class:`pandas.DataFrame`, pass ``column`` to select the values.
+        For a :class:`pandas.DataFrame` column, pass it as a Series, e.g.
+        ``Gini(df["col"])``.
     column : str, optional
-        Name of the column holding the attribute values when ``x`` is a
-        :class:`pandas.DataFrame`.
+        Deprecated. Select the data directly instead, e.g. ``df["col"]``. Will
+        be removed in a future release.
 
     Attributes
     ----------
@@ -72,7 +73,7 @@ class Gini:
     """
 
     def __init__(self, x, column=None):
-        x = _resolve_array(x, column)
+        x = _resolve_column(x, column, "Gini")
         self.g = _gini(x)
 
 
@@ -87,9 +88,10 @@ class Gini_Spatial:  # noqa N801
     Parameters
     ----------
 
-    x : list, numpy.array, pandas.Series, or pandas.DataFrame
+    x : array-like
         An array in the shape :math:`(n,1)` containing the attribute values.
-        For a :class:`pandas.DataFrame`, pass ``column`` to select the values.
+        For a :class:`pandas.DataFrame` column, pass it as a Series, e.g.
+        ``Gini_Spatial(df["col"], w)``.
     w : libpysal.weights.W or libpysal.graph.Graph
         Binary spatial weights object aligned with ``x``. Observations are
         matched by position, so ``x`` must be ordered like ``w.id_order``
@@ -97,8 +99,8 @@ class Gini_Spatial:  # noqa N801
     permutations : int (default 99)
        The number of permutations for inference.
     column : str, optional
-        Name of the column holding the attribute values when ``x`` is a
-        :class:`pandas.DataFrame`.
+        Deprecated. Select the data directly instead, e.g. ``df["col"]``. Will
+        be removed in a future release.
 
     Attributes
     ----------
@@ -179,7 +181,7 @@ class Gini_Spatial:  # noqa N801
     """
 
     def __init__(self, x, w, permutations=99, column=None):
-        x = _resolve_array(x, column)
+        x = _resolve_column(x, column, "Gini_Spatial")
         if w.sparse.shape[0] != len(x):
             raise ValueError("w and x must have the same number of observations")
         focal, neighbor, n_links = _neighbor_pairs(w)

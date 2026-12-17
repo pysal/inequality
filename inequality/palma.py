@@ -25,9 +25,9 @@ def palma(data):
 
     Parameters
     ----------
-    data : array-like, pandas.Series, or pandas.DataFrame
-        Income or wealth values. For a :class:`pandas.DataFrame`, pass
-        ``column`` to select the values.
+    data : array-like
+        Income or wealth values. For a :class:`pandas.DataFrame` column, pass
+        it as a Series, e.g. ``palma(df["col"])``.
 
     Returns
     -------

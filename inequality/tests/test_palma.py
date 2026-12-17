@@ -25,7 +25,7 @@ def test_input_types_agree():
     assert palma(tuple(INCOMES)) == pytest.approx(expected)
     assert palma(pd.Series(INCOMES)) == pytest.approx(expected)
     df = pd.DataFrame({"income": INCOMES})
-    assert palma(df, column="income") == pytest.approx(expected)
+    assert palma(df["income"]) == pytest.approx(expected)
 
 
 def test_order_and_scale_invariant():
@@ -56,6 +56,6 @@ def test_invalid_input(bad, match):
         palma(bad)
 
 
-def test_dataframe_requires_column():
-    with pytest.raises(ValueError, match="column"):
+def test_dataframe_rejected():
+    with pytest.raises(TypeError, match="DataFrame input is not supported"):
         palma(pd.DataFrame({"income": INCOMES}))

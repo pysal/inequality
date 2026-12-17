@@ -1,6 +1,6 @@
 import numpy as np
 
-from .utils import _resolve_array
+from .utils import _resolve_column
 
 __all__ = ["Atkinson", "atkinson"]
 
@@ -15,16 +15,16 @@ def atkinson(y, epsilon, column=None):
 
     Parameters
     ----------
-    y : array-like, pandas.Series, or pandas.DataFrame
-        An array of income or wealth values. For a :class:`pandas.DataFrame`,
-        pass ``column`` to select the values.
+    y : array-like
+        An array of income or wealth values. For a :class:`pandas.DataFrame`
+        column, pass it as a Series, e.g. ``atkinson(df["col"], 0.5)``.
     epsilon : float
         The inequality aversion parameter. Higher values of epsilon
         give more weight to the lower end of the distribution, making
         the index more sensitive to changes in the lower tail.
     column : str, optional
-        Name of the column holding the values when ``y`` is a
-        :class:`pandas.DataFrame`.
+        Deprecated. Select the data directly instead, e.g. ``df["col"]``. Will
+        be removed in a future release.
 
     Returns
     -------
@@ -51,7 +51,7 @@ def atkinson(y, epsilon, column=None):
     0.13161
 
     """
-    y = _resolve_array(y, column)
+    y = _resolve_column(y, column, "atkinson")
     if np.any(y <= 0):
         raise ValueError("All values in 'y' must be positive.")
     if epsilon < 0:
@@ -81,16 +81,16 @@ class Atkinson:
 
     Parameters
     ----------
-    y: array-like, pandas.Series, or pandas.DataFrame
-        An array of income or wealth values. For a :class:`pandas.DataFrame`,
-        pass ``column`` to select the values.
+    y: array-like
+        An array of income or wealth values. For a :class:`pandas.DataFrame`
+        column, pass it as a Series, e.g. ``Atkinson(df["col"], 0.5)``.
     epsilon: float
         The inequality aversion parameter. Higher values of epsilon
         give more weight to the lower end of the distribution, making
         the index more sensitive to changes in the lower tail.
     column: str, optional
-        Name of the column holding the values when ``y`` is a
-        :class:`pandas.DataFrame`.
+        Deprecated. Select the data directly instead, e.g. ``df["col"]``. Will
+        be removed in a future release.
 
     Attributes
     ----------
@@ -121,7 +121,7 @@ class Atkinson:
     """
 
     def __init__(self, y, epsilon, column=None):
-        y = _resolve_array(y, column)
+        y = _resolve_column(y, column, "Atkinson")
         if np.any(y <= 0):
             raise ValueError("All values in 'y' must be positive.")
         if epsilon < 0:
