@@ -1,11 +1,11 @@
 import numpy as np
 
-from .utils import _resolve_array
+from .utils import _resolve_column
 
 __all__ = ["Atkinson", "atkinson"]
 
 
-def atkinson(y, epsilon):
+def atkinson(y, epsilon, column=None):
     """Compute the Atkinson index for a given distribution of income or wealth.
 
     The Atkinson index is a measure of economic inequality that takes
@@ -22,6 +22,9 @@ def atkinson(y, epsilon):
         The inequality aversion parameter. Higher values of epsilon
         give more weight to the lower end of the distribution, making
         the index more sensitive to changes in the lower tail.
+    column : str, optional
+        Deprecated. Select the data directly instead, e.g. ``df["col"]``. Will
+        be removed in a future release.
 
     Returns
     -------
@@ -48,7 +51,7 @@ def atkinson(y, epsilon):
     0.13161
 
     """
-    y = _resolve_array(y)
+    y = _resolve_column(y, column, "atkinson")
     if np.any(y <= 0):
         raise ValueError("All values in 'y' must be positive.")
     if epsilon < 0:
@@ -85,6 +88,9 @@ class Atkinson:
         The inequality aversion parameter. Higher values of epsilon
         give more weight to the lower end of the distribution, making
         the index more sensitive to changes in the lower tail.
+    column: str, optional
+        Deprecated. Select the data directly instead, e.g. ``df["col"]``. Will
+        be removed in a future release.
 
     Attributes
     ----------
@@ -114,8 +120,8 @@ class Atkinson:
 
     """
 
-    def __init__(self, y, epsilon):
-        y = _resolve_array(y)
+    def __init__(self, y, epsilon, column=None):
+        y = _resolve_column(y, column, "Atkinson")
         if np.any(y <= 0):
             raise ValueError("All values in 'y' must be positive.")
         if epsilon < 0:

@@ -1,11 +1,12 @@
 """Officially supported array-like / pandas input across the package (#104)."""
 
+import libpysal
 import numpy as np
 import pandas as pd
 import pytest
 
 from inequality.atkinson import Atkinson, atkinson
-from inequality.gini import Gini
+from inequality.gini import Gini, Gini_Spatial
 from inequality.theil import Theil, TheilD, TheilDSim
 from inequality.utils import _resolve_array, consistent_input
 from inequality.wolfson import lorenz_curve, wolfson
@@ -53,7 +54,7 @@ class TestResolveArray:
         with pytest.raises(TypeError, match=r"DataFrame input is not supported"):
             _resolve_array(df)
 
-    @pytest.mark.parametrize("bad", ["abc", 42, 3.5, None])
+    @pytest.mark.parametrize("bad", ["abc", 42, 3.5, None, {1: 50, 2: 50}])
     def test_unsupported_type(self, bad):
         with pytest.raises(TypeError):
             _resolve_array(bad)
@@ -83,6 +84,22 @@ class TestGiniInput:
             Gini(pd.DataFrame({"y": INCOMES}))
 
 
+class TestGiniSpatialInput:
+    @pytest.mark.parametrize("kind", ["W", "Graph"])
+    def test_equivalence(self, kind):
+        w = libpysal.weights.lat2W(2, 5)
+        if kind == "Graph":
+            w = libpysal.graph.Graph.from_W(w)
+        # the index must be ignored: observations are matched by position
+        series = pd.Series(INCOMES, index=range(100, 90, -1))
+        results = []
+        for x in (np.array(INCOMES), INCOMES, series):
+            np.random.seed(0)
+            gs = Gini_Spatial(x, w)
+            results.append((gs.g, gs.wg, gs.wcg, gs.p_sim, gs.polarization))
+        assert results[0] == results[1] == results[2]
+
+
 class TestAtkinsonInput:
     def test_function_equivalence(self):
         expected = atkinson(np.array(INCOMES), 0.5)
@@ -102,11 +119,15 @@ class TestTheilInput:
         np.testing.assert_array_equal(Theil(pd.Series(INCOMES)).T, expected)
 
     def test_dataframe_multi_column(self):
-        # Multi-column (n, t) input: select the columns yourself and convert -
-        # Theil (like the rest of the package) does not accept a DataFrame.
         y = np.column_stack([INCOMES, list(reversed(INCOMES))])
         df = pd.DataFrame(y, columns=["t0", "t1"])
-        np.testing.assert_allclose(Theil(df[["t0", "t1"]].to_numpy()).T, Theil(y).T)
+        np.testing.assert_allclose(Theil(df[["t0", "t1"]]).T, Theil(y).T)
+        part = [0] * 5 + [1] * 5
+        np.testing.assert_allclose(TheilD(df, part).bg, TheilD(y, part).bg)
+        np.random.seed(10)
+        a = TheilDSim(df, part, 19).bg
+        np.random.seed(10)
+        np.testing.assert_allclose(a, TheilDSim(y, part, 19).bg)
 
     def test_theild_series_partition(self):
         y = np.array([0, 0, 0, 10, 10, 10])
@@ -132,16 +153,48 @@ class TestWolfsonInput:
         assert wolfson(pd.Series(INCOMES)) == expected
         assert wolfson(pd.DataFrame({"y": INCOMES})["y"]) == expected
 
-    def test_column_kwarg_deprecated(self):
-        df = pd.DataFrame({"y": INCOMES})
-        with pytest.deprecated_call(match="column"):
-            deprecated = wolfson(df, column="y")
-        assert deprecated == wolfson(df["y"])
+    def test_lorenz_curve_equivalence(self):
+        expected = lorenz_curve(np.array(INCOMES))
+        result = lorenz_curve(pd.Series(INCOMES, index=range(100, 90, -1)))
+        np.testing.assert_array_equal(result, expected)
 
-    def test_lorenz_curve_column_kwarg_deprecated(self):
-        df = pd.DataFrame({"y": INCOMES})
-        with pytest.deprecated_call(match="column"):
-            deprecated = lorenz_curve(df, column="y")
-        expected = lorenz_curve(df["y"])
-        np.testing.assert_array_equal(deprecated[0], expected[0])
-        np.testing.assert_array_equal(deprecated[1], expected[1])
+
+PARTITION = [0] * 5 + [1] * 5
+
+
+class TestDeprecatedColumn:
+    """``column=`` was released in v1.2.0, so it must keep working for now."""
+
+    @pytest.mark.parametrize(
+        "measure",
+        [
+            lambda y, **kw: Gini(y, **kw).g,
+            lambda y, **kw: (
+                Gini_Spatial(y, libpysal.weights.lat2W(2, 5), permutations=0, **kw).wcg
+            ),
+            lambda y, **kw: atkinson(y, 0.5, **kw),
+            lambda y, **kw: Atkinson(y, 0.5, **kw).A,
+            lambda y, **kw: Theil(y, **kw).T,
+            lambda y, **kw: TheilD(y, PARTITION, **kw).bg,
+            lambda y, **kw: TheilDSim(y, PARTITION, permutations=0, **kw).bg,
+            lambda y, **kw: wolfson(y, **kw),
+            lambda y, **kw: lorenz_curve(y, **kw),
+        ],
+    )
+    def test_warns_and_matches_series(self, measure):
+        df = pd.DataFrame({"y": INCOMES, "other": 1})
+        with pytest.warns(FutureWarning, match="'column' argument") as record:
+            deprecated = measure(df, column="y")
+        assert len(record) == 1
+        assert record[0].filename == __file__  # points at the caller
+        np.testing.assert_array_equal(deprecated, measure(df["y"]))
+
+    def test_theil_column_list(self):
+        df = pd.DataFrame({"a": INCOMES, "b": INCOMES[::-1], "c": 1})
+        with pytest.warns(FutureWarning, match="'column' argument"):
+            deprecated = Theil(df, column=["a", "b"]).T
+        np.testing.assert_array_equal(deprecated, Theil(df[["a", "b"]]).T)
+
+    def test_ignored_for_non_dataframe(self):
+        with pytest.warns(FutureWarning, match="'column' argument"):
+            assert Gini(INCOMES, column="y").g == Gini(INCOMES).g
