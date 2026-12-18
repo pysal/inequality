@@ -62,10 +62,16 @@ def _atkinson(y, epsilon):
     if epsilon < 0:
         raise ValueError("'epsilon' must be non-negative.")
 
-    # For epsilon > 1, negative powers need floating-point inputs.
+    # Convert unsigned NumPy scalars before subtracting.
+    epsilon = float(epsilon)
     y = y.astype(np.result_type(y.dtype, np.float64), copy=False)
     if epsilon == 1:
         ede = np.exp(np.mean(np.log(y)))
+    elif epsilon > 1 and y.size:
+        # Ratios are at most 1, and the minimum contributes 1 even at high powers.
+        scale = y.min()
+        power = epsilon - 1
+        ede = scale / ((scale / y) ** power).mean() ** (1 / power)
     else:
         ede = (y ** (1 - epsilon)).mean() ** (1 / (1 - epsilon))
     return 1 - ede / y.mean(), ede
