@@ -66,7 +66,7 @@ def wolfson(data):
 
     .. math::
 
-       W = (2D_{50} - G)\\frac{\\mu}{m}
+       W = 2(2D_{50} - G)\\frac{\\mu}{m}
 
     Where :math:`D_{50} =0.5 - L(0.5)`, :math:`L(0.5)` is the value of the
     Lorenz curve at the median, :math:`G` is the Gini index, :math:`\\mu`
@@ -92,12 +92,12 @@ def wolfson(data):
     ...                        75000, 80000, 120000]
     >>> wolfson_index = wolfson(income_distribution)
     >>> print(f"Wolfson Bipolarization Index: {wolfson_index:.4f}")
-    Wolfson Bipolarization Index: 0.2013
+    Wolfson Bipolarization Index: 0.4025
 
     >>> df = pd.DataFrame({'income': [6, 6, 8, 8, 10, 10, 12, 12]})
     >>> wolfson_index = wolfson(df, column='income')
     >>> print(f"Wolfson Bipolarization Index: {wolfson_index:.4f}")
-    Wolfson Bipolarization Index: 0.0833
+    Wolfson Bipolarization Index: 0.1667
     """
     y = np.array(data)
     y_med = np.median(y)
@@ -106,6 +106,6 @@ def wolfson(data):
     d50 = 0.5 - l50
     rat = y.mean() / y_med
     g = Gini(y).g
-    w = (2 * d50 - g) * rat
+    w = 2 * (2 * d50 - g) * rat
 
     return w
