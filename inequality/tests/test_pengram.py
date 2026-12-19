@@ -74,6 +74,24 @@ def test_pen_weighted(sample_df):
     plt.close(ax.figure)  # Close the figure to free up resources
 
 
+@pytest.mark.parametrize("scale", [1, 1000])
+def test_pen_weighted_label_ticks_stay_in_data_range(scale):
+    """Label tick lines must not stretch the y-axis far below the bars."""
+    df = pd.DataFrame(
+        {
+            "region": list("ABCDEF"),
+            "income": [0.2, 0.3, 0.4, 0.5, 0.7, 0.9],
+            "population": [10, 20, 15, 25, 10, 20],
+        }
+    )
+    df["income"] = df["income"] * scale
+    ax = pen(df, col="income", x="region", weight="population")
+    lower, upper = ax.get_ylim()
+    assert lower >= -0.5 * df["income"].max()
+    assert upper <= 2 * df["income"].max()
+    plt.close(ax.figure)
+
+
 @pytest.mark.parametrize("weight_col", ["population", None])
 def test_pen_parametrized(sample_df, weight_col):
     """Test pen function with and without weighting using parameterization."""
