@@ -169,7 +169,7 @@ def pen(
                     text_y_position = bar_heights[i] + 0.05 * max(bar_heights)
                     ax.plot(
                         [bar_positions[i], bar_positions[i]],
-                        [bar_heights[i], text_y_position - 550],
+                        [bar_heights[i], text_y_position],
                         color="black",
                         linewidth=tick_width,
                     )
