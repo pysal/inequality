@@ -123,9 +123,8 @@ def pen(
             ax.set(xticks=[])
             ax.set(xlabel="")
     else:
-        df["NumBars"] = (
-            (df[weight] / df[weight].sum() * total_bars).apply(math.ceil).astype(int)
-        )
+        n_bars = (df[weight] / df[weight].sum() * total_bars).apply(math.ceil)
+        df = df.assign(NumBars=n_bars.astype(int))
 
         repeated_rows = []
         name = x
@@ -134,7 +133,9 @@ def pen(
 
         df_repeated = pd.DataFrame(repeated_rows)
 
-        df_sorted = df_repeated.sort_values(by=col).reset_index(drop=True)
+        df_sorted = df_repeated.sort_values(by=col, ascending=ascending).reset_index(
+            drop=True
+        )
 
         unique_obs = df[name].unique()
         colors = plt.get_cmap("tab20", len(unique_obs))
@@ -278,9 +279,7 @@ def pengram(
     inset_ax = inset_axes(ax, width=inset_size, height=inset_size, loc="upper right")
 
     binned = mc.classify(gdf[col], scheme, k=k)
-    gdf["_bin"] = binned.yb
-
-    sgdf = gdf.sort_values(by=col, ascending=True).reset_index(drop=True)
+    sgdf = gdf.assign(_bin=binned.yb).sort_values(by=col).reset_index(drop=True)
 
     sns.barplot(
         x=sgdf.index, y=col, hue="_bin", data=sgdf, palette="viridis", ax=inset_ax

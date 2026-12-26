@@ -121,3 +121,22 @@ def test_invalid_query_column(sample_gdf):
     """Test pengram function with an invalid query column."""
     with pytest.raises(KeyError, match="invalid_column"):
         pengram(sample_gdf, col="income", name="invalid_column", query=["A", "C"])
+
+
+def test_weighted_pen_descending(sample_df):
+    """The weighted parade follows ``ascending``."""
+    ax = pen(sample_df, col="income", x="region", weight="population", ascending=False)
+    heights = [bar.get_height() for bar in ax.patches]
+    assert heights == sorted(heights, reverse=True)
+    plt.close(ax.figure)
+
+
+def test_input_is_not_modified(sample_df, sample_gdf):
+    """Plotting must not add helper columns to the caller's data."""
+    df_columns, gdf_columns = list(sample_df), list(sample_gdf)
+    ax = pen(sample_df, col="income", x="region", weight="population")
+    plt.close(ax.figure)
+    ax, _ = pengram(sample_gdf, col="income", name="region")
+    plt.close(ax.figure)
+    assert list(sample_df) == df_columns
+    assert list(sample_gdf) == gdf_columns
