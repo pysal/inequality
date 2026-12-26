@@ -280,3 +280,12 @@ def test_bins_guard_ok_when_bins_bound_data_and_no_nan_labels(grid8x8_rook):
 
     # Ensure attribute labels (bins) have no missing values
     assert not s.labels["a_labels"].isna().any()
+
+
+@pytest.mark.parametrize("kwargs", [{"k": 5}, {"bins": [-1, 0.5, 10, 20, 30]}])
+def test_index_does_not_exceed_one_with_ties_or_empty_bins(grid8x8_rook, kwargs):
+    """Groups that hold no observations are not counted."""
+    df = pd.DataFrame({"y": np.repeat([0, 1], 32)}, index=np.arange(64))
+    s = S(df, grid8x8_rook, "y", permutations=0, verbose=False, **kwargs)
+    assert s.n_a_components == s.labels["a_labels"].nunique()
+    assert s.statistic_ == pytest.approx(1.0)

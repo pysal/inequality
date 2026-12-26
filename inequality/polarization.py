@@ -196,8 +196,8 @@ class S:
                 raise ValueError("'k' must be a positive integer less than n.")
             clique = pd.qcut(df[column], q=k, labels=False, duplicates="drop")
             clique = pd.Series(clique, index=df.index)
-            ca = k
-            labels = range(ca)
+        # Ties and empty bins can leave fewer groups than requested
+        ca = clique.nunique()
 
         cg = g.n_components
         k = max(cg, ca)
