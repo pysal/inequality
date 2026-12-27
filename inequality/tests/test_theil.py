@@ -27,6 +27,17 @@ class TestTheil:
 
 
 class TestTheilD:
+    def test_independent_columns(self):
+        partition = [0, 0, 1, 1]
+        values = numpy.array([[1, 1], [2, 2], [3, numpy.nan], [4, 4]])
+        result = TheilD(values, partition)
+        complete = TheilD(values[:, 0], partition)
+
+        numpy.testing.assert_allclose(result.bg[0], complete.bg[0])
+        numpy.testing.assert_allclose(result.wg[0], complete.wg[0])
+        assert numpy.isnan(result.bg[1])
+        assert numpy.isnan(result.wg[1])
+
     def test___init__(self):
         f = libpysal.io.open(libpysal.examples.get_path("mexico.csv"))
         vnames = [f"pcgdp{dec}" for dec in range(1940, 2010, 10)]

@@ -148,20 +148,17 @@ class TheilD:
         # group totals
         gtot = numpy.array([y[partition == gid].sum(axis=0) for gid in groups])
 
-        if ytot.size == 1:  # y is 1-d
-            sg = gtot / (ytot * 1.0)
-            sg.shape = (sg.size, 1)
-        else:
-            sg = numpy.dot(gtot, numpy.diag(1.0 / ytot))
+        # Divide each period by its own total so missing values stay in that period.
+        sg = gtot / ytot
+        if sg.ndim == 1:
+            sg = sg[:, None]
         ng = numpy.array([sum(partition == gid) for gid in groups])
         ng.shape = (ng.size,)  # ensure ng is 1-d
         n = y.shape[0]
         # between group inequality
         sg = sg + SMALL * (sg == 0)  # can't have 0 values
 
-        bg = numpy.multiply(sg, numpy.log(numpy.dot(numpy.diag(n * 1.0 / ng), sg))).sum(
-            axis=0
-        )
+        bg = (sg * numpy.log((n / ng[:, None]) * sg)).sum(axis=0)
 
         self.T = T
         self.bg = bg
